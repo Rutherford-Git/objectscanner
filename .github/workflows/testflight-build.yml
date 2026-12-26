@@ -49,14 +49,7 @@ jobs:
         run: python3 ci/prepare-signing.py
       - name: Archive, export, and verify signed IPA
         shell: bash
-        run: |
-          set -euo pipefail
-          asc signing run \
-            --identity "$RUNNER_TEMP/objectscanner-signing/distribution.p12" \
-            --identity-password-file "$RUNNER_TEMP/objectscanner-signing/password" \
-            --profile "$RUNNER_TEMP/objectscanner-signing/ObjectScanner.mobileprovision" \
-            --receipt "$RUNNER_TEMP/signing-receipt.json" \
-            -- bash ci/build-testflight.sh
+        run: bash ci/build-testflight.sh
       - name: Save IPA and build evidence
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -70,4 +63,13 @@ jobs:
           retention-days: 7
       - name: Remove signing inputs
         if: always()
-        run: rm -rf "$RUNNER_TEMP/objectscanner-signing"
+        shell: bash
+        run: |
+          set -uo pipefail
+          root="$RUNNER_TEMP/objectscanner-signing"
+          if [ -f "$root/installed-profile" ]; then rm -f "$(cat "$root/installed-profile")"; fi
+          if [ -f "$root/build.keychain-db" ]; then security delete-keychain "$root/build.keychain-db" || true; fi
+          if [ -f "$root/original-keychains.json" ]; then
+            python3 -c "import json,subprocess,sys; subprocess.run(['security','list-keychains','-d','user','-s',*json.load(open(sys.argv[1]))])" "$root/original-keychains.json" || true
+          fi
+          rm -rf "$root"
