@@ -7,12 +7,10 @@ from pathlib import Path
 import plistlib
 import subprocess
 import tempfile
-import zipfile
 
 ipa = Path('build/ObjectScanner.ipa')
 with tempfile.TemporaryDirectory(dir=os.environ['RUNNER_TEMP']) as temp:
-    with zipfile.ZipFile(ipa) as archive:
-        archive.extractall(temp)
+    subprocess.run(['ditto', '-x', '-k', str(ipa), temp], check=True)
     apps = list((Path(temp)/'Payload').glob('*.app'))
     assert len(apps) == 1, 'Expected exactly one application'
     app = apps[0]
